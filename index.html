@@ -8,7 +8,6 @@
   <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.6/dist/JsBarcode.all.min.js"></script>
   <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js"></script>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
 
@@ -787,47 +786,42 @@
     }
 
     function renderCleanBarcodeIntoBox(boxEl, barcodeText, preset = getBarcodePreset()) {
-  if (!boxEl) return;
-  const cleanCode = String(barcodeText || "ANI220").replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 7) || "ANI220";
-  boxEl.innerHTML = "";
+      if (!boxEl || !window.JsBarcode) return;
+      boxEl.innerHTML = "";
+      const cleanCode = String(barcodeText || "AN1220").replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 7) || "AN1220";
+      const svgEl = document.createElementNS("http://www.w3.org/2000/svg", "svg");
 
-  if (window.QRCode) {
-    const size = preset && preset.height ? Math.max(78, Math.min(110, preset.height + 24)) : 92;
-    const wrap = document.createElement("div");
-    wrap.style.display = "inline-block";
-    wrap.style.padding = "6px";
-    wrap.style.background = "#ffffff";
-    wrap.style.border = "1px solid #d1d5db";
-    boxEl.appendChild(wrap);
+      JsBarcode(svgEl, cleanCode, {
+        format: "CODE39",
+        width: preset.width,
+        height: preset.height,
+        displayValue: true,
+        fontSize: preset.fontSize,
+        fontOptions: "bold",
+        textMargin: 2,
+        margin: 1,
+        background: "#ffffff",
+        lineColor: "#000000"
+      });
 
-    new window.QRCode(wrap, {
-      text: cleanCode,
-      width: size,
-      height: size,
-      correctLevel: window.QRCode.CorrectLevel.M
-    });
+      const serializer = new XMLSerializer();
+      const svgString = serializer.serializeToString(svgEl);
+      const svgBlob = new Blob([svgString], { type: "image/svg+xml;charset=utf-8" });
+      const url = URL.createObjectURL(svgBlob);
 
-    const label = document.createElement("div");
-    label.textContent = cleanCode;
-    label.style.fontSize = "11px";
-    label.style.textAlign = "center";
-    label.style.marginTop = "2px";
-    boxEl.appendChild(label);
-    return;
-  }
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement("canvas");
+        canvas.width = img.width || 150;
+        canvas.height = img.height || 75;
+        const ctx = canvas.getContext("2d");
+        ctx.fillStyle = "#ffffff";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.drawImage(img, 0, 0);
 
-  if (window.JsBarcode) {
-    const svgEl = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-    boxEl.appendChild(svgEl);
-    window.JsBarcode(svgEl, cleanCode, {
-      format: "CODE39",
-      width: preset.width,
-      height: preset.height,
-      displayValue: true
-    });
-  }
-}
-     
+        const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const data = imgData.data;
+        for (let i = 0; i < data.length; i += 4) {
           const lum = data[i] * 0.299 + data[i + 1] * 0.587 + data[i + 2] * 0.114;
           const v = lum < 190 ? 0 : 255;
           data[i] = v; data[i + 1] = v; data[i + 2] = v; data[i + 3] = 255;
